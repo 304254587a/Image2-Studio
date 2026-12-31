@@ -1,0 +1,4 @@
+interface:
+  display_name: "Image 2 生图工作台"
+  short_description: "AI 卖点主图、智能套图、分组共图与逐图、鞋类上脚、表格导入、模板变量、逐行配图和多图一词，支持并发、断点续跑、日志与 ZIP 下载"
+  default_prompt: "使用 $image2-studio 在外部浏览器打开工作台，检查连接和可续跑的批量任务。"

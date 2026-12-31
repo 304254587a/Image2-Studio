@@ -1,0 +1,8 @@
+# Preserve the tested source and runtime byte-for-byte, including license hashes.
+* -text
+*.exe binary
+*.dll binary
+*.node binary
+*.ico binary
+*.wasm binary
+image2-studio/node_modules/** linguist-vendored

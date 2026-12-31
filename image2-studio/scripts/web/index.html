@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Image 2 · 生图工作台</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+    <script type="module" src="/ui.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="rail">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#193955" />
+            <circle cx="24" cy="11" r="4" fill="#ffbf80" />
+            <path d="M5 26L14 12 21 22 25 17 32 26Z" fill="#9dded1" />
+          </svg>
+          Image 2
+          <span>Studio</span>
+        </div>
+        <nav aria-label="工作区">
+          <a href="#/quota" id="genTab">图片生成</a>
+          <a href="#/oauth" id="authTab">账号登录</a>
+          <a href="#/api" id="devTab">API 调用</a>
+        </nav>
+        <a id="status" class="status" href="#/oauth">检测连接中</a>
+      </div>
+    </header>
+    <main>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <div id="generator">
+        <div class="top">
+          <div>
+            <h1>图片生成</h1>
+            <p id="intro">先连接账号，再提交提示词。</p>
+          </div>
+          <a class="secondary" id="accountLink" href="#/oauth">连接账号 →</a>
+        </div>
+        <div class="columns">
+          <form class="card editor" id="create">
+            <div class="modes" role="group" aria-label="提示词数量与用途">
+              <button type="button" id="oneTab" data-section="one" aria-pressed="true">一条提示词<small>0–8 张参考图</small></button>
+              <button type="button" id="manyTab" data-section="many" aria-pressed="false">多条提示词<small>按行或按组配图</small></button>
+            </div>
+            <div id="variants" role="group" aria-label="选择图片用法">
+              <button type="button" id="singleMode" data-mode="single" data-for="one" aria-pressed="true">单张生成</button>
+              <button type="button" id="repeatMode" data-mode="repeat" data-for="one">同词多图</button>
+              <button type="button" id="linesMode" data-mode="lines" data-for="many" hidden>逐行生成</button>
+              <button type="button" id="smartMode" data-mode="smart">智能套图</button>
+              <button type="button" id="combinedMode" data-mode="combined" data-for="many" hidden>分组共图</button>
+              <button type="button" id="separateMode" data-mode="separate" data-for="many" hidden>分组逐图</button>
+            </div>
+            <div id="setPreset" role="group" aria-label="套图预设" hidden>
+              <span>套图预设</span>
+              <button type="button" id="generalPreset" aria-pressed="true">通用主题</button>
+              <button type="button" id="sellingMode" data-mode="selling" aria-pressed="false">AI 卖点主图</button>
+              <button type="button" id="shoesMode" data-mode="shoes" aria-pressed="false">鞋类上脚</button>
+            </div>
+            <p id="routeHint"></p>
+            <fieldset id="separatePanel" disabled hidden>
+              <div id="sellingInfo" hidden>
+                <strong>每款 6 张独立方图</strong><span>中文标题与副标题 · PNG 原图</span>
+                <p>每组上传同一款商品的 1–8 张图。AI 看图挑选不同细节，统一背景和排版。可留空直接生成。</p>
+                <small>ChatGPT · gpt-6.3-astra　每组一轮对话，目标调用 6 次生图工具。</small>
+              </div>
+              <div class="sepHead">
+                <label><span id="sepUnit">默认每图生成</span> <input type="number" id="sepCopies" min="1" max="5000" value="1" required /> 张</label>
+                <button class="plain" type="button" id="sepUniform">全部使用默认值</button>
+              </div>
+              <div id="seriesSettings" hidden>
+                <label for="seriesStyle">整批风格 <small>可选 · 所有组共用</small></label>
+                <textarea rows="2" id="seriesStyle" maxlength="2000" placeholder="例如，暖白背景，左上柔光，深棕标题，留白统一"></textarea>
+                <label class="styleToggle"><input type="checkbox" id="seriesLock" checked /> 用本组首张成功图统一风格</label>
+                <p class="tiny" id="styleHelp"></p>
+              </div>
+              <div id="sepGroups"></div>
+              <button type="button" id="sepAdd" class="secondary">＋ 添加一组</button>
+              <div id="sepTotal" role="status"></div>
+              <details id="sepReview" hidden>
+                <summary id="sepReviewTitle">核对每张参考图与成品编号</summary>
+                <label class="paginator" hidden id="sepPages">清单页<select id="sepPage"></select></label>
+                <div id="sepPreview"></div>
+              </details>
+            </fieldset>
+            <template id="sepTemplate">
+              <section class="sepGroup">
+                <div class="row">
+                  <strong></strong>
+                  <button class="plain sepDelete" type="button">移除本组</button>
+                </div>
+                <textarea class="sepPrompt" maxlength="32000" required placeholder="输入这一组的提示词，可换行。组内每张图单独应用这条提示词。"></textarea>
+                <textarea class="shoeGroupPrompt" maxlength="500" placeholder="本款上脚要求（可选），例如重点保留鞋面绣线" hidden disabled></textarea>
+                <div class="sepDrop">
+                  <label class="file">＋ 添加图片<input type="file" class="sepFiles" accept="image/png,image/jpeg,image/webp" multiple /></label>
+                  <label class="file">选择文件夹<input type="file" class="sepFolder" webkitdirectory multiple /></label>
+                  <small>或拖入多张 JPG / PNG / WebP</small>
+                </div>
+                <div class="sepImages"></div>
+                <div class="row sepPaging" hidden>
+                  <button type="button" class="plain">上一页</button><span class="tiny"></span>
+                  <button type="button" class="plain">下一页</button>
+                </div>
+                <div class="row sepFoot">
+                  <label><span class="sepUnit">每图</span> <input class="sepOverride" type="number" min="1" max="5000" /> 张</label>
+                  <span class="sepSubtotal"></span>
+                </div>
+                <details class="topicPanel" hidden>
+                  <summary>逐张主题</summary>
+                  <div class="topicBody">
+                    <label>本组共同要求<textarea class="commonText" rows="2" maxlength="32000"></textarea></label>
+                    <label>每行对应一个独立文件<textarea class="topicText" rows="5"></textarea></label>
+                    <button class="plain restoreTopics" type="button">按总提示词重新分配</button>
+                  </div>
+                </details>
+              </section>
+            </template>
+            <fieldset id="shoePanel" hidden disabled>
+              <section>
+                <div class="row" id="shoeGroupTitle"><strong><b>1</b>白底图处理</strong></div>
+                <div class="row" id="shoeUploadTitle">
+                  <strong><b>1</b>上传白底图</strong>
+                  <span class="tiny" id="shoeFileCount">已选 0 张</span>
+                </div>
+                <label id="shoeDrop">
+                  <svg viewBox="0 0 24 24" width="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 16V3m-6 6 6-6 6 6M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/>
+                  </svg>
+                  点击或拖入鞋子白底图
+                  <span class="tiny">JPG / PNG / WebP · 支持多选</span>
+                  <input id="shoeFiles" aria-label="上传鞋子白底图" type="file" multiple accept="image/png,image/jpeg,image/webp" />
+                </label>
+                <div id="shoeFilesBox" hidden>
+                  <div id="shoeThumbs"></div>
+                  <div class="row">
+                    <label class="paginator" hidden id="shoePages">图片页<select id="shoePage"></select></label>
+                    <button type="button" class="plain" id="shoeClear">清空底图</button>
+                  </div>
+                </div>
+                <div class="shoeChoices" role="group" aria-label="白底图分组">
+                  <button type="button" class="secondary" id="shoeEach" aria-pressed="true">每张一款</button>
+                  <button type="button" class="secondary" id="shoeTogether" aria-pressed="false">同款多角度</button>
+                </div>
+                <label class="shoeCheck"><input type="checkbox" id="shoeTrim" checked />自动裁去白边，保留少量留白</label>
+                <p class="tiny" id="shoeGrouping"></p>
+              </section>
+              <section>
+                <div class="row"><strong><b>2</b>选择尺寸与套数</strong><span class="tiny">每款 · 每套 5 张</span></div>
+                <div class="shoeChoices">
+                  <div class="shoeSize">
+                    <label for="shoePortrait"><i></i>竖版 3:4<span class="tiny">1440 × 1920</span></label>
+                    <div class="stepper">
+                      <button type="button" class="secondary" aria-label="减少竖版套数">−</button>
+                      <input id="shoePortrait" type="number" inputmode="numeric" aria-label="竖版套数" min="0" max="1000" value="1" required />
+                      <button type="button" class="secondary" aria-label="增加竖版套数">+</button>
+                    </div>
+                  </div>
+                  <div class="shoeSize">
+                    <label for="shoeSquare"><i></i>方图 1:1<span class="tiny">1600 × 1600</span></label>
+                    <div class="stepper">
+                      <button type="button" class="secondary" aria-label="减少方图套数">−</button>
+                      <input id="shoeSquare" type="number" inputmode="numeric" aria-label="方图套数" min="0" max="1000" value="0" required />
+                      <button type="button" class="secondary" aria-label="增加方图套数">+</button>
+                    </div>
+                  </div>
+                </div>
+                <p class="tiny">填 0 即不选。竖版从 1024 × 1536、方图从 1024 × 1024 等比放大到成品尺寸，必要时居中裁切。</p>
+              </section>
+              <section>
+                <div class="row"><strong><b>3</b>场景与穿搭</strong><span class="tiny">同套共用首图</span></div>
+                <select id="shoeScene" aria-label="场景与穿搭"><option value="-1">自动轮换 · 每套一个场景</option></select>
+                <p class="tiny" id="shoeSceneHint"></p>
+                <textarea id="shoeExtra" maxlength="500" aria-label="补充拍摄要求" placeholder="补充拍摄要求（可选），例如保留鞋面的细密走线"></textarea>
+                <p class="tiny">同套首张成功后，连同白底图发给所选通道，辅助其余视角保持穿搭一致。实际效果以模型输出为准。</p>
+              </section>
+              <section>
+                <div class="row"><strong><b>4</b>搭配文案</strong><span class="tiny">本地模板 · 无额外调用</span></div>
+                <div class="shoeChoices" role="group" aria-label="是否需要配文">
+                  <button type="button" id="shoeText" class="secondary" aria-pressed="false">每套一条配文</button>
+                  <button type="button" id="shoeOnly" class="secondary" aria-pressed="true">只生成图片</button>
+                </div>
+                <p class="tiny" id="shoeCaptionHint" hidden>每套集齐 5 张后，按场景生成一条口语化搭配文案，保存为 TXT 并加入 ZIP。</p>
+              </section>
+              <div id="shoeTotal" role="status"></div>
+              <details id="shoeReview" hidden>
+                <summary>预览每套清单与拍摄角度</summary>
+                <div id="shoePreview"></div>
+              </details>
+            </fieldset>
+            <div id="modeInfo" hidden>
+              <div>
+                <strong id="modeLabel"></strong>
+                <p id="modeHelp"></p>
+              </div>
+              <div id="lineOptions" hidden>
+                <label
+                  >每行张数<input
+                    id="copies"
+                    type="number"
+                    min="1"
+                    max="5000"
+                    step="1"
+                    value="1"
+                    disabled
+                /></label>
+                <label class="dedupe"><input type="checkbox" id="dedupe" />去掉重复行</label>
+              </div>
+              <label id="amountLabel"
+                >生成张数<input type="number" id="amount" min="1" max="5000" step="1" value="4"
+              /></label>
+            </div>
+            <div id="concurrencyBox" class="parallel" hidden>
+              <label
+                >并发数<input
+                  class="workerCount"
+                  id="concurrency"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  step="1"
+                  value="1"
+                  required
+                  aria-describedby="concurrencyHint"
+              /></label>
+              <small id="concurrencyHint" aria-live="polite"></small>
+              <div class="spacing" id="intervalGroup">
+                <label
+                  >生图间隔<select id="intervalMode" aria-label="生图间隔">
+                    <option value="fixed">固定间隔</option>
+                    <option value="random">随机间隔</option>
+                  </select></label
+                >
+                <div class="timeRange">
+                  <input
+                    type="number"
+                    id="intervalSeconds"
+                    value="0"
+                    min="0"
+                    max="86400"
+                    step="0.001"
+                    required
+                    aria-label="固定间隔秒数"
+                  />
+                  <input
+                    type="number"
+                    id="intervalMin"
+                    value="3"
+                    min="0"
+                    max="86400"
+                    step="0.001"
+                    required
+                    aria-label="最短间隔秒数"
+                    hidden
+                    disabled
+                  />
+                  <span id="intervalDash" hidden>至</span>
+                  <input
+                    type="number"
+                    id="intervalMax"
+                    value="8"
+                    min="0"
+                    max="86400"
+                    step="0.001"
+                    required
+                    aria-label="最长间隔秒数"
+                    hidden
+                    disabled
+                  />
+                  <span>秒</span>
+                </div>
+              </div>
+              <small class="intervalHint"
+                >按相邻请求的发出时间计算，0 秒不额外等待。卖点主图遇限流请核对后重试。</small
+              >
+            </div>
+            <div class="row promptHeader">
+              <label for="prompt" class="title">生图提示词</label>
+              <div class="tools">
+                <button type="button" class="plain" id="example">填入示例</button>
+                <button type="button" class="secondary" id="openTable">表格导入</button>
+                <label class="file">
+                  导入 TXT
+                  <input type="file" id="txt" accept=".txt,text/plain" />
+                </label>
+              </div>
+            </div>
+            <textarea
+              id="prompt"
+              name="prompt"
+              maxlength="1048576"
+              spellcheck="false"
+              placeholder="描述画面主体、风格、光影与构图，或导入 UTF-8 文本文件…"
+              required
+            ></textarea>
+            <div class="row tiny">
+              <span id="filename">一条提示词生成一张图片</span>
+              <span id="count">0 / 32000</span>
+            </div>
+            <details id="templatePanel">
+              <summary>提示词模板 <span id="templateStatus">用 {{变量名}} 批量替换</span></summary>
+              <div class="templateBody">
+                <div class="templateActions">
+                  <input
+                    id="variableName"
+                    aria-label="变量名"
+                    maxlength="40"
+                    placeholder="变量名，如 主体"
+                  />
+                  <button type="button" id="insertVariable" class="secondary">插入变量</button>
+                  <button type="button" id="templateExample" class="plain">试用示例</button>
+                </div>
+                <p class="tiny">
+                  选中上方要替换的文字再插入变量，也可直接写
+                  {{主体}}。每行填一个值，不同变量按行配对。只填一个值时所有行共用。
+                </p>
+                <div id="variableList"></div>
+                <div id="templateMessage" role="status" hidden></div>
+                <div class="templateActions">
+                  <select id="savedTemplates" aria-label="本机模板"></select>
+                  <button type="button" id="loadTemplate" class="plain">载入</button>
+                  <button type="button" id="saveTemplate" class="secondary">保存模板</button>
+                  <button type="button" id="deleteTemplate" class="plain">删除</button>
+                </div>
+                <p class="tiny">点击保存后，提示词和变量值会存入此浏览器。参考图不会随模板保存。</p>
+              </div>
+            </details>
+            <section id="refPanel" aria-label="参考图">
+              <div class="row">
+                <strong>参考图<span id="refCount"></span></strong>
+                <div class="tools">
+                  <button class="plain" type="button" id="refClear" hidden>清空</button>
+                  <label class="file"
+                    >＋ 添加图片<input
+                      type="file"
+                      id="referenceFiles"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      aria-label="添加参考图"
+                  /></label>
+                </div>
+              </div>
+              <label id="refAssign"
+                >配图方式
+                <select id="referenceMode">
+                  <option value="shared">整批共用 · 多条提示词共用同一张图</option>
+                  <option value="line" id="refLine">逐行配图 · 每条提示词各配一张图</option>
+                  <option value="group">多图一词 · 每条提示词搭配一组图</option>
+                  <option value="output">逐张配图 · 每张成品一张</option>
+                </select>
+              </label>
+              <div id="groupTools" hidden>
+                <label
+                  >每组张数<input
+                    type="text"
+                    id="groupCounts"
+                    placeholder="自动"
+                    aria-describedby="groupHelp"
+                /></label>
+                <small id="groupHelp">每组 1–8 张。统一填 2，或填 2,3 分别配两张、三张。</small>
+              </div>
+              <div class="tiny" id="dragNote">
+                拖入图片添加，拖动缩略图交换位置。选择逐行配图将进入逐行生成。
+              </div>
+              <div id="directoryTools" hidden>
+                <div class="folderBar">
+                  <label class="file" id="folderButton"
+                    >选择文件夹<input
+                      id="referenceDir"
+                      aria-label="选择参考图文件夹"
+                      type="file"
+                      webkitdirectory
+                      multiple
+                  /></label>
+                  <span class="tiny" id="folderHint">按文件名数字排序，逐行配图</span>
+                </div>
+                <div class="folderBar" id="orderTools" hidden>
+                  <button class="plain" id="sortRefs" type="button">按数字重排</button>
+                  <button class="plain" id="trimRefs" type="button" hidden>移除多余图片</button>
+                </div>
+                <div id="folderSummary" class="tiny" aria-live="polite" hidden></div>
+              </div>
+              <label class="paginator" hidden id="refPages"
+                >图片页<select id="refPage"></select
+              ></label>
+              <div id="refList"></div>
+              <div class="tiny" id="refHint" aria-live="polite"></div>
+              <button id="findMissing" type="button" class="plain" hidden>定位下一处缺图</button>
+            </section>
+            <details id="reviewPlan" hidden>
+              <summary><b id="planTitle">预览生成清单</b><span id="planTotal"></span></summary>
+              <label class="paginator" hidden id="planPages"
+                >清单页<select id="planPage"></select
+              ></label>
+              <div id="planList"></div>
+            </details>
+            <div class="grid">
+              <div class="both">
+                <label>
+                  图片模型
+                  <select name="model" id="model" required></select>
+                </label>
+                <p class="tiny" id="modelNote"></p>
+              </div>
+              <label>
+                尺寸
+                <select name="size" id="size"></select>
+              </label>
+              <label>
+                质量
+                <select name="quality" id="quality"></select>
+              </label>
+              <label>
+                格式
+                <select id="format" name="output_format">
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </label>
+              <label>
+                背景
+                <select id="background" name="background">
+                  <option value="auto">自动</option>
+                  <option value="opaque">不透明</option>
+                  <option value="transparent">透明</option>
+                </select>
+              </label>
+            </div>
+            <div id="scheduleBox">
+              <label class="dedupe"
+                ><input
+                  type="checkbox"
+                  id="scheduleEnabled"
+                  aria-controls="scheduleFields"
+                />定时生成</label
+              >
+              <div id="scheduleFields" hidden>
+                <label
+                  >开始时间（本地时间）<input type="datetime-local" id="startAt" step="1" disabled
+                /></label>
+                <p id="scheduleHint" class="hint" role="status"></p>
+              </div>
+            </div>
+            <p class="hint" id="charge">
+              固定尺寸会等比缩放，比例不符时居中裁切。“自动”保留原尺寸。提交会向所选服务发送提示词并消耗额度或产生费用。
+            </p>
+            <div class="row">
+              <div id="staging" hidden aria-live="polite">
+                <span id="stageNote">正在准备本机暂存</span><progress id="stageProgress"></progress
+                ><button type="button" id="stopStaging" class="plain">取消暂存</button>
+              </div>
+              <button id="submit" type="submit" disabled>生成图片</button>
+              <button id="clear" type="reset" class="secondary">重置</button>
+            </div>
+          </form>
+          <section class="card results">
+            <section id="batchBox" aria-label="批量任务" hidden>
+              <div class="row">
+                <h2>批量任务</h2>
+                <select id="batchPicker" aria-label="选择批次"></select>
+              </div>
+              <div id="recovery" role="status" hidden></div>
+              <div class="progressHead">
+                <div id="batchSummary" role="status" aria-live="polite"></div>
+                <b id="batchPercent"></b>
+              </div>
+              <div id="runStats" class="tiny"></div>
+              <div id="timing" hidden></div>
+              <progress id="batchBar" max="1" value="0" aria-label="批次进度"></progress>
+              <div class="parallel" id="resumeOptions" hidden>
+                <label
+                  >本批并发<input
+                    class="workerCount"
+                    id="resumeConcurrency"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    step="1"
+                    value="1"
+                    required
+                    aria-describedby="resumeHint"
+                /></label>
+                <small id="resumeHint" aria-live="polite"></small>
+                <div class="spacing" id="resumeIntervalGroup">
+                  <label
+                    >生图间隔<select id="resumeIntervalMode" aria-label="本批生图间隔">
+                      <option value="fixed">固定间隔</option>
+                      <option value="random">随机间隔</option>
+                    </select></label
+                  >
+                  <div class="timeRange">
+                    <input
+                      type="number"
+                      id="resumeIntervalSeconds"
+                      value="0"
+                      min="0"
+                      max="86400"
+                      step="0.001"
+                      required
+                      aria-label="固定间隔秒数"
+                    />
+                    <input
+                      type="number"
+                      id="resumeIntervalMin"
+                      value="3"
+                      min="0"
+                      max="86400"
+                      step="0.001"
+                      required
+                      aria-label="最短间隔秒数"
+                      hidden
+                      disabled
+                    />
+                    <span id="resumeIntervalDash" hidden>至</span>
+                    <input
+                      type="number"
+                      id="resumeIntervalMax"
+                      value="8"
+                      min="0"
+                      max="86400"
+                      step="0.001"
+                      required
+                      aria-label="最长间隔秒数"
+                      hidden
+                      disabled
+                    />
+                    <span>秒</span>
+                  </div>
+                </div>
+              </div>
+              <div class="batchButtons">
+                <button type="button" id="pauseBatch" class="secondary">暂停</button>
+                <button type="button" id="resumeBatch">继续</button>
+                <button type="button" id="cancelBatch" class="secondary">结束批次</button>
+                <button type="button" id="retryBatch" class="secondary">重试失败项</button>
+                <a id="zipBatch" class="primary" download>下载 ZIP</a>
+              </div>
+              <p id="batchNote" class="tiny"></p>
+              <details id="shoeResults" hidden>
+                <summary>套图配文</summary>
+                <div id="shoeOutput"></div>
+              </details>
+              <p id="logWarning" role="alert" hidden>
+                部分运行日志未能保存，请检查本机磁盘空间和日志目录权限。
+              </p>
+              <details id="batchLogs">
+                <summary>运行日志</summary>
+                <p class="tiny" id="logLocation"></p>
+                <ol id="logEntries" aria-label="最近 100 条日志"></ol>
+              </details>
+              <div id="taskFilters" role="group" aria-label="任务筛选">
+                <button type="button" data-filter="all" data-title="全部" aria-pressed="true">
+                  全部
+                </button>
+                <button type="button" data-filter="pending" data-title="待完成">待完成</button>
+                <button type="button" data-filter="saved" data-title="已保存">已保存</button>
+                <button type="button" data-filter="issues" data-title="异常">异常</button>
+              </div>
+              <label class="paginator" id="itemPages" hidden
+                >进度页<select id="itemPage"></select
+              ></label>
+              <div id="batchRows" aria-label="任务明细"></div>
+              <div class="row pathLine">
+                <span id="batchPath" class="tiny"></span>
+                <button type="button" id="copyPath" class="plain">复制路径</button>
+              </div>
+            </section>
+            <div class="row">
+              <h2>图片预览</h2>
+              <span class="tiny" id="meta">等待提交</span>
+            </div>
+            <div id="stage">
+              <div id="empty" role="status">
+                <svg viewBox="0 0 240 155" width="212" fill="none" aria-hidden="true">
+                  <defs>
+                    <clipPath id="crop">
+                      <rect x="38" y="18" width="164" height="117" rx="9" />
+                    </clipPath>
+                    <linearGradient id="sky" x2="0" y2="1">
+                      <stop stop-color="#cce6ec" />
+                      <stop offset="1" stop-color="#fff2dc" />
+                    </linearGradient>
+                  </defs>
+                  <rect
+                    x="38"
+                    y="18"
+                    width="164"
+                    height="117"
+                    rx="9"
+                    fill="#b6c9ce"
+                    opacity=".42"
+                    transform="rotate(9 120 76)"
+                  />
+                  <rect x="33" y="13" width="174" height="127" rx="12" fill="#fff" />
+                  <g clip-path="url(#crop)">
+                    <path fill="url(#sky)" d="M38 18H202V135H38z" />
+                    <circle cx="152" cy="56" r="19" fill="#f9ad6b" />
+                    <path d="M38 90 80 50 117 87 135 68 201 121V135H38Z" fill="#85b9bc" />
+                    <path d="m68 62 12-12 15 15-14-5-5 5-2-5Z" fill="#fff" opacity=".85" />
+                    <path d="M38 83Q69 63 107 94T202 76V135H38Z" fill="#508b96" />
+                    <path d="M38 121Q75 110 116 107T202 75V135H38Z" fill="#24516c" />
+                    <path
+                      d="M110 49q5-1 7 3 2-6 7-6m-21-8q4 0 6 3 0-4 4-5"
+                      stroke="#45778a"
+                      stroke-linecap="round"
+                      stroke-width="1.4"
+                    />
+                  </g>
+                  <path
+                    d="M16 75h13m-6-6v12m185-55h19m-9-10v20m-4 75h13m-7-7v14"
+                    stroke="#b68a58"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <h3 id="stageTitle">等待生成</h3>
+                <p id="stageDetail">生成后可在这里放大查看、下载图片。</p>
+              </div>
+              <img id="picture" alt="生成结果" hidden />
+              <button type="button" id="zoom" class="secondary" hidden>放大查看</button>
+            </div>
+            <div class="controls">
+              <button class="secondary" id="download" disabled>下载图片</button>
+              <button class="secondary" id="original" hidden>上游原图</button>
+              <button class="secondary" id="stop" hidden>停止等待</button>
+              <button class="secondary" id="copyId" disabled>复制任务编号</button>
+            </div>
+            <p id="jobDetail" class="tiny" hidden></p>
+            <div class="row">
+              <h3>近期任务</h3>
+              <button class="plain" id="reload">刷新任务</button>
+            </div>
+            <div id="history"></div>
+            <dialog id="viewer" aria-label="查看输出图片">
+              <div class="row">
+                <span id="caption"></span>
+                <button class="secondary" id="closeViewer">关闭</button>
+              </div>
+              <div id="largeView">
+                <img id="large" alt="放大查看生成结果" />
+                <div id="setStrip" aria-label="本组独立图片" hidden></div>
+              </div>
+              <div class="controls" id="gallery" hidden>
+                <button id="prevImage" class="secondary">上一张</button>
+                <a id="saveImage" class="primary" download>下载此图</a>
+                <button id="nextImage" class="secondary">下一张</button>
+              </div>
+            </dialog>
+          </section>
+        </div>
+      </div>
+      <section id="accounts" class="card narrow" hidden>
+        <h1>账号登录</h1>
+        <p>选择一种连接方式。工作台只会使用你当前连接的通道。</p>
+        <div id="connected" hidden>
+          <div class="box">
+            <h2 id="accountTitle"></h2>
+            <p id="accountDetail"></p>
+          </div>
+          <div class="row">
+            <a href="#/quota" class="primary">前往生图 →</a>
+            <button class="secondary" id="logout">退出登录</button>
+          </div>
+        </div>
+        <div id="choices">
+          <div class="box">
+            <div class="row">
+              <h2>ChatGPT 账号</h2>
+              <span class="tag">Codex OAuth</span>
+            </div>
+            <p>
+              在外部浏览器的 OpenAI 官方页面完成授权。网关启动时跟随 Windows
+              系统代理。此通道使用第三方网关
+              CLIProxyAPI。授权记录保存在本机，下次启动会尝试恢复。首次使用时若未缓存网关，将从
+              GitHub 下载约 30 MB 的已锁定版本。
+            </p>
+            <button id="login">使用 ChatGPT 登录</button>
+            <div id="waiting" hidden>
+              <p>请在外部浏览器中完成授权。若没有看到新窗口，可在下方重新打开。</p>
+              <div class="row">
+                <button class="secondary" id="resume" hidden>在外部浏览器打开</button>
+                <a id="openLogin" target="_blank" rel="noreferrer noopener" class="primary">
+                  打开官方授权页面 ↗
+                </a>
+                <button id="cancel" class="secondary">取消授权</button>
+              </div>
+            </div>
+          </div>
+          <form id="keyForm" class="box">
+            <div class="row">
+              <h2>OpenAI API Key</h2>
+              <span class="tag">官方直连</span>
+            </div>
+            <p>
+              直接请求
+              api.openai.com。验证时读取模型列表，密钥仅存于当前服务进程内存，退出或停止服务即清除。
+            </p>
+            <input
+              aria-label="OpenAI API Key"
+              id="key"
+              type="password"
+              placeholder="sk-…"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <button id="connectKey">验证并连接</button>
+          </form>
+        </div>
+      </section>
+      <section id="developer" class="card narrow" hidden>
+        <h1>本地 API 调用</h1>
+        <p>
+          仅监听本机。外部程序使用独立的本地调用密钥，重启后密钥会更新。调用会使用当前连接账号的额度。
+        </p>
+        <div class="box">
+          <div class="row">
+            <h2>接口地址</h2>
+            <button class="secondary" id="copy">复制本地调用密钥</button>
+          </div>
+          <code id="url"></code>
+          <p>
+            请求头使用
+            <code>Authorization: Bearer &lt;本地调用密钥&gt;</code>
+            ，用
+            <code>GET /v1/status</code>
+            检查连接，
+            <code>GET /v1/models</code>
+            查看可选模型。列表中的
+            <code>models_reported</code>
+            为 false 时显示的是本机预设。
+          </p>
+        </div>
+        <h2>使用参考图</h2>
+        <p>
+          网页和 Skill
+          批量任务先将参考图逐张加密暂存到本机，排到对应任务时读取和压缩。暂存期间保持页面打开，预留原图、成品和下载包的磁盘空间。进入生成进度后可关闭页面，重开服务后用原账号点“继续剩余”。文件异常项不发往生图服务，任务结束后可在“需处理”中换图并单独重试。
+        </p>
+        <p>
+          大任务每 50 张一段，整项共用进度和编号。单文件上限 128 MiB，每条提示词最多 32,000
+          字符，TXT 合计最多 1 MiB。单图请求与兼容的直接 multipart 请求仍限 32 MiB。批量网页和 Skill
+          通过本机 /v1/sources 逐文件暂存，可超过此总量。
+        </p>
+        <p>
+          选“逐行生成”，导入 TXT 后点“选择文件夹”。工作台只导入顶层的 PNG、JPEG 和
+          WebP，替换当前配图。按文件名中的数字从小到大排列，如
+          1、2、10。多个数字逐段比较，无数字排在最后。空行和去重时排除的行不占图。预览清单的下拉框能交换两行的图片，“换图”可从电脑另选一张，“按数字重排”可恢复数字顺序。核对后再提交。
+        </p>
+        <p>
+          给 POST /v1/images/jobs、/v1/images/generations 或 /v1/batches 提交
+          multipart/form-data。params 是原 JSON 参数字符串，reference 是可重复的图片文件字段。params
+          内的 reference_mode 默认为 shared（最多 8 张共用），line
+          按预览中保留的提示词逐行配图，output 按成品序号配图。group
+          按每条提示词分组，reference_counts 为每组张数数组，例如 [2,3]。逐行或逐张模式最多 5000
+          张。先选择逐行生成，再选整批共用或逐行配图。逐行配图可以批量添加，也可在下方清单中逐条选图或换图。空行和去重后剔除的行不占用参考图。每条生成多张时沿用对应图片。支持静态
+          PNG、JPEG、WebP，批量按单张检查，每张最多 128 MiB、6400
+          万像素。大型任务先逐张加密暂存至本机，请等到出现任务进度后再关闭页面。超过 2400 万像素或
+          10 MiB 的图片会制作附件副本，长边最多 3072
+          像素，不修改源文件和成品尺寸。每次请求发送对应的附件。继续和重试使用提交时的加密快照。
+        </p>
+        <h2>AI 卖点主图 · 每款 6 张</h2>
+        <p>仅限已连接的 ChatGPT 通道。每组 1–8 张参考图，一轮对话调用多次生图工具，原尺寸保存。多组并发按组计。未完成项需先核对用量，不自动补发。</p>
+        <pre>node scripts/client.mjs plan --mode selling --file "商品分组.json" --show-prompts</pre>
+        <p>每组的 references 是图片绝对路径数组，prompt 可省略。工作台本地批次接口使用暂存编号和每组原图数量。</p>
+        <pre>{"mode":"selling","provider":"codex","style":"暖白背景","groups":[{"references":2},{"references":1,"prompt":"保留纹路"}],"local_source":"暂存编号"}</pre>
+        <h2>智能套图与分组共图</h2>
+        <p>按组依次暂存图片，POST /v1/batches 的 references 是每组图片数。smart 为每张分配主题，可用 common 与 themes 手动指定共同要求和逐张主题。combined 为同一提示词的多个版本。copies 是每组成品数，可单组覆盖。lock 默认开启，同组首张成功后附作风格参考，每组可用 1–7 张原图，关闭后最多 8 张。</p>
+        <pre>{"mode":"smart","copies":5,"lock":true,"style":"米白背景，柔光","groups":[{"prompt":"童鞋，分别展示鞋底、鞋头、魔术贴、鞋身、整体","references":3},{"prompt":"背包，分别展示正面、侧面","references":2,"copies":2}],"local_source":"暂存编号"}</pre>
+        <p>命令行用 plan --mode smart --file 指向 JSON 文件，把 references 数字改成图片绝对路径数组，去掉 local_source。加 --show-prompts 检查逐张提示词。</p>
+        <h2>分组逐图</h2>
+        <p>每组一条提示词，组内每张参考图分别生成。默认张数作用于所有未单独填写的组。整批最多 5000 张，支持并发、定时、重试和断点恢复。每张成品只使用对应的一张图。</p>
+        <p>先用 /v1/sources 暂存参考图，再按组内顺序提交到 POST /v1/batches，local_source 填暂存编号。下面例子先上传 3 张，再上传 2 张，生成 6 + 8 张。</p>
+        <pre>{"mode":"separate","copies":2,"groups":[{"prompt":"保留主体，改为晨光","references":3},{"prompt":"背景换成草地","references":2,"copies":4}],"local_source":"暂存编号"}</pre>
+        <h2>智能套图 · 鞋类上脚</h2>
+        <p>多款共用各自的多角度图时，使用 plan --mode shoes --file 分款.json。groups 每项包含 references 路径数组和本款补充拍摄要求 prompt。每款最多 7 张。</p>
+        <p>每张白底图独立出图，或选择同款多角度共用最多 7 张底图。每款按两种尺寸的套数之和乘以 5 计算。每套首张成功图会和底图一同用于后续视角。可选配文按场景从本地模板生成，整套完成后加入 ZIP。</p>
+        <pre>node scripts/client.mjs plan --mode shoes --reference "白底图.png" --portrait 1 --square 1 --captions</pre>
+        <h2>表格、模板与多图一词</h2>
+        <p>
+          点击“表格导入”可粘贴 Excel、WPS 选区，或导入 UTF-8
+          CSV、TSV。选择提示词列或按表头填充模板变量，例如 {{主体}} 在
+          {{地点}}。每个变量按行配对，单值共用。应用后先核对生成清单。
+        </p>
+        <p>
+          多图一词会把每组图片一起用于一条提示词。每组可选 1–8 张，填写 2,3
+          就会依次分成两组。拖动缩略图可以交换位置。网页和 Skill
+          都会在本机展开变量，续跑时沿用原有图片和文字。
+        </p>
+        <h2>定时生成一次</h2>
+        <p>
+          单张和批量都能预约。选择本地日期与时间，确认后占用当前队列，关闭浏览器不影响等待。请让电脑保持唤醒，控制台可以最小化到托盘。重启后在预约前打开工作台、连接原账号即可恢复等待。重开时已过期或电脑休眠错过超过一分钟，需手动继续。暂停后可继续或结束任务。
+        </p>
+        <p>
+          通过 POST /v1/batches 提交时可选 start_at，填写未来的 Unix 毫秒时间戳。单张使用 repeat 和
+          count 1。scheduled_at 表示当前正在等待的预约。
+        </p>
+        <h2>批量生图</h2>
+        <p>
+          每次提交和保存都会在本机更新加密断点。工作台重启后连接原账号，查询批次进度，再用 resume
+          继续排队中或因临时限流待重试的项目。仅关闭网页时后台仍会运行。已提交但未收到结果的项目会标为待核对，继续和普通重试都会跳过。用
+          skip 标记跳过，或在核对用量并接受再次计费后用 resubmit 重发。
+        </p>
+        <p>
+          沿用单张的模型和尺寸设置。每个任务 1–5000 张，每 50 张自动分段，使用连续编号。同词多图使用
+          repeat 和 count，逐行生成使用 lines，copies 指定每行张数，dedupe 为 true
+          时只保留首个相同文本行。空行自动跳过，序号按清单排列。新建、继续或重试失败项可传
+          {"concurrency":8}，可填正整数。默认
+          1，续跑沿用原值。实际并发不会超过待生成张数。限流恢复前只能保持或调低并发。in_flight
+          表示正在生成的数量，running_indices 列出序号。可同时传入
+          "interval":{"mode":"fixed","seconds":5} 或
+          "interval":{"mode":"random","min":3,"max":8}，单位秒，默认固定
+          0。临时限流会降低并发，等待后自动重试。cooldown_until 和 next_dispatch_at
+          为毫秒时间戳。额度不足、授权异常或连续 3 张失败时暂停后续任务。POST 操作使用
+          JSON，暂停、继续、结束或重试全部失败项时发送 {}。重试单项时发送 {"index":2}，序号从 1
+          开始。
+        </p>
+        <pre>
+POST /v1/batches
+{"mode":"repeat","count":3,"prompt":"日落时分的海岸","size":"1536x1024"}
+{"mode":"lines","prompt":"灯塔\n帆船","size":"1024x1536"}
+
+GET  /v1/batches
+GET  /v1/batches/{id}
+POST /v1/batches/{id}/pause
+POST /v1/batches/{id}/omit      {"index":2}  仅移除已暂停批次的排队项或待重试项
+POST /v1/batches/{id}/resume
+GET /v1/batches/{id}/logs
+POST /v1/batches/{id}/retry
+POST /v1/batches/{id}/cancel
+POST /v1/batches/{id}/skip      {"index":2}
+POST /v1/batches/{id}/resubmit  {"index":2,"confirm_charge":true}
+GET  /v1/batches/{id}/zip</pre
+        >
+        <h2>文生图</h2>
+        <pre>
+POST /v1/images/generations
+Content-Type: application/json
+Idempotency-Key: &lt;每次新任务使用独立编号&gt;
+
+{
+  "model": "gpt-image-2",
+  "prompt": "雨后街道上的橘猫，水彩画",
+  "size": "1024x1024",
+  "output_format": "png"
+}</pre
+        >
+        <p>
+          同步接口返回
+          <code>data[0].b64_json</code>
+          。使用相同请求体提交异步任务后，查询 job.status，成功后带同一密钥访问 job.download_url
+          下载选定尺寸的图片。任务中的 source_size 和 actual_size
+          分别表示上游和最终尺寸。调整过的图片可用 original_url 取回上游原图。
+        </p>
+        <p>
+          可选请求头
+          <code>Idempotency-Key</code>
+          仅在原任务仍保留时去重。相同编号和参数返回原任务，换参数会返回
+          409。提交中断后，请先查询近期任务。可在请求体带上状态中的
+          <code>provider</code>
+          和
+          <code>connection_id</code>
+          防止误用已变更的账号。
+        </p>
+        <pre>
+GET  /v1/images/jobs
+POST /v1/images/jobs
+GET  /v1/images/jobs/{id}
+GET  /v1/images/jobs/{id}/image
+GET  /v1/images/jobs/{id}/original
+POST /v1/images/jobs/{id}/cancel</pre
+        >
+      </section>
+      <footer>
+        <span>127.0.0.1 · 本机服务 · v3.8.0</span>
+        <span>批次自动保存断点。重开后连接原账号，点击继续可接着生成。</span>
+      </footer>
+    </main>
+    <dialog id="tableDialog" aria-labelledby="tableTitle">
+      <div class="tableBody">
+        <div class="row">
+          <h2 id="tableTitle">批量导入提示词</h2>
+          <button type="button" class="plain" id="closeTable">取消</button>
+        </div>
+        <div class="tiny">
+          从 Excel、WPS 复制单元格到下方，或打开 UTF-8
+          表格。空行会跳过，单元格内的换行会合并为空格。
+        </div>
+        <div class="templateActions">
+          <select id="tableFormat" aria-label="导入格式">
+            <option value="tsv">表格粘贴 / TSV</option>
+            <option value="csv">逗号分隔 / CSV</option>
+            <option value="blocks">空行分段</option>
+          </select>
+          <label class="file"
+            >选 CSV / TSV<input type="file" id="tableSource" accept=".csv,.tsv"
+          /></label>
+          <button type="button" class="plain" id="tableDemo">试用示例</button>
+        </div>
+        <textarea
+          id="tableData"
+          placeholder="在这里按 Ctrl + V 粘贴表格或文本"
+          aria-label="粘贴数据"
+        ></textarea>
+        <label
+          >使用方式<select id="tableMode">
+            <option value="prompt">按列读取提示词</option>
+            <option value="variables">按表头填入模板变量</option>
+          </select></label
+        >
+        <div id="tableOptions" class="templateActions">
+          <select id="tableColumn" aria-label="提示词列"></select
+          ><label><input id="tableHeader" type="checkbox" />首行为表头</label>
+        </div>
+        <label id="tablePatternBox" hidden
+          >提示词模板 · 首行填写对应的变量名<textarea
+            id="tablePattern"
+            placeholder="{{主体}}在{{地点}}，水彩画"
+          ></textarea>
+        </label>
+        <div class="tiny" role="status" id="tableStatus"></div>
+        <ol id="tablePreview"></ol>
+        <button type="button" id="applyTable" disabled>应用到逐行生成</button>
+      </div>
+    </dialog>
+  </body>
+</html>

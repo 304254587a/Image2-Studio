@@ -1,0 +1,34 @@
+# Local builds and test products
+/dist/
+/dist-*/
+/img2-build-*/
+/Image2-Studio-*.exe
+*.zip
+*.log
+*.tmp
+*.bak
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Local account and queue state
+.env
+.env.*
+.npmrc
+*.key
+*.pem
+*.pfx
+*.queue
+*.refs
+gateway-*.yaml
+authorized
+auth/
+logs/
+batches/
+checkpoints/
+runtime.key
+# The tracked dependency tree is pinned by files.txt. Ignore new local packages.
+/image2-studio/node_modules/
